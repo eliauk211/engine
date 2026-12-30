@@ -1,245 +1,311 @@
 # 项目五：Personal Agent Workspace（个人 Agent 工作台）
 
 > 所属阶段：第五阶段（第 121–145 天）里程碑 M1 + 第六阶段（第 146–180 天）里程碑 M2。
-> 技术栈：React + TypeScript、Node.js + NestJS、PostgreSQL、Prisma、官方模型 SDK/API、手写 Agent Runtime、Qdrant、MCP、Jest / Supertest / Playwright（按需）、Docker、GitHub Actions、Kubernetes 基础。
+> 技术栈：React + TypeScript、Node.js + NestJS、PostgreSQL、Prisma、官方模型 SDK/API、手写 Agent Runtime、Qdrant、MCP、Jest / Supertest / Playwright（按需）、Docker、GitHub Actions、Kubernetes 基础（P1）。
+> 层级定义见 [CURRICULUM_RULES.md](../CURRICULUM_RULES.md) 第三节。
+>
+> 两个里程碑的定位不同：
+> - **M1（第五阶段）**：生产级 Agent 服务的**基础能力**——可运行、可测试、可部署、有日志和超时/错误处理；复用第三、四阶段必要能力，不要求完整产品。
+> - **M2（第六阶段）**：把已有工程能力转化为**解决真实问题的产品**——经过真实需求验证，明确目标用户和场景，只做 MVP 必要功能，复用 M1，不重新开发基础设施。
+>
+> 最终产品方向由真实需求决定：可以仍是 Personal Agent Workspace，可以是其中一个更小的具体应用，可以是针对某类用户的垂直 Agent；若调研证明原方向价值不足，应调整甚至放弃，并记录理由。
 
 ## 一、项目背景
 
-这是整门课的最终项目：把前四个阶段的成果——任务系统、AI 任务助手、手写 Agent Runtime、知识 Agent——整合为一个真实可用的产品。第五阶段完成生产化（M1），第六阶段完成产品发现、验证、迭代和最终交付（M2）。
+这是整门课的最终项目：把前四个阶段的成果——任务系统、AI 任务助手、手写 Agent Runtime、知识 Agent——整合为可部署的 Agent 服务（M1），再基于真实需求验证做成一个解决具体问题的 MVP（M2）。
 
-产品定位：一个面向个人用户的 Agent 工作台，用户可以管理任务、维护个人知识库、与 Agent 对话，Agent 通过工具、知识检索和外部 MCP 工具完成用户的请求。
+产品定位（待验证）：一个面向个人用户的 Agent 工作台，用户可以管理任务、维护个人知识库、与 Agent 对话，Agent 通过工具、知识检索和外部 MCP 工具完成用户的请求。**这个定位是待验证的假设，不是已经确定的需求。**
 
 ## 二、业务需求
 
-- 用户注册、登录，管理自己的会话、任务、知识库和设置。
-- 用户可以创建会话，与 Agent 对话；Agent 的回答流式展示。
-- Agent 使用手写 Runtime、Harness、Tool Registry：能调用任务工具、知识检索工具、MCP 工具。
-- Agent 有 Memory（短期与长期）与 Checkpoint（可恢复）。
-- 用户可以管理 Skill（启用/停用、查看版本）。
-- 用户可以维护个人知识库：导入文档、检索并让 Agent 引用。
-- 支持 MCP 工具接入。
-- 每次执行有 Trace、Evaluation 记录和成本记录。
-- 产品有可观测的指标，并用真实用户反馈迭代。
+M1 阶段（工程能力，复用已有模块）：
+
+- 提供一个可运行的 Agent 服务：复用第三阶段手写 Runtime 与 Harness、Tool Registry；复用第四阶段的 RAG、MCP 等必要能力。
+- 用户注册、登录，数据按用户隔离。
+- 一次 Agent 执行有可查询的轨迹、耗时、Token 与成本记录。
+- 有结构化日志、基础错误率与延迟记录、超时与错误处理。
+- 有测试、Docker 部署、CI/CD 与基础部署演示。
+
+M2 阶段（产品能力，由验证结果决定）：
+
+- 明确目标用户、使用场景与要解决的真实问题。
+- 定义 MVP 与产品边界；只保留一个核心使用场景的必需功能。
+- 完成用户操作流程、必要的数据持久化、必要的认证与权限隔离、一项核心 Agent 能力、最基本错误处理和日志、自动化测试、可访问的部署版本。
+- 收集真实反馈与使用数据，完成至少一次迭代。
 
 ## 三、功能范围
 
-### 里程碑 M1（第五阶段，第 121–145 天）：生产级 Agent 服务
+### 里程碑 M1（第五阶段，第 121–145 天）：生产级 Agent 服务的基础能力
+
+| 编号 | 功能 | 层级 | 说明 |
+|---|---|---|---|
+| M1-1 | 单元与集成测试 | P0 | 关键路径有覆盖；E2E 按需（Playwright） |
+| M1-2 | 结构化日志 | P0 | 请求 ID、用户 ID、事件类型；脱敏 |
+| M1-3 | 基础错误率、延迟、执行轨迹 | P0 | 记录 Agent 关键事件、耗时、Token、成本 |
+| M1-4 | Metrics / Tracing | P1 | 有限 Demo，说明用途 |
+| M1-5 | 超时、有限重试、幂等 | P0 | 实现并有测试 |
+| M1-6 | 限流、基础熔断 | P1 | 有 Demo 或说明适用条件 |
+| M1-7 | 队列与故障恢复 | P1 | 仅在存在实际异步任务需求时实现；否则写适用性说明 |
+| M1-8 | Docker 与 Docker Compose | P0 | 应用 + PostgreSQL（需要时加 Qdrant） |
+| M1-9 | 配置与密钥 | P0 | 环境变量 / Secret；不入代码与镜像 |
+| M1-10 | 至少一次完整部署、更新与回滚 | P0 | 可基于 Docker / Compose |
+| M1-11 | Kubernetes 基础部署及回滚 Demo | P1 | Deployment、Service、ConfigMap、Secret、Ingress、健康检查、回滚 |
+| M1-12 | GitHub Actions 基础 CI/CD | P0 | lint、测试、构建镜像 |
+
+### 里程碑 M2（第六阶段，第 146–180 天）：面向真实需求的 MVP
+
+**P0（MVP 必须完成）**
 
 | 编号 | 功能 | 说明 |
 |---|---|---|
-| M1-1 | 测试分层 | 单元、集成、E2E（按需 Playwright） |
-| M1-2 | 结构化日志 | 请求 ID、用户 ID、事件类型；脱敏 |
-| M1-3 | Metrics 与 Tracing | 请求、错误率、延迟、Token、成本；Agent 轨迹 |
-| M1-4 | 可靠性 | 幂等、重试、超时、限流、基础熔断 |
-| M1-5 | 队列与故障恢复 | 后台任务、重试、死信 |
-| M1-6 | 容器化 | Dockerfile、docker compose（应用 + PostgreSQL + Qdrant） |
-| M1-7 | 配置与密钥 | 环境变量 / Secret；不入代码与镜像 |
-| M1-8 | Kubernetes 基础部署 | Deployment、Service、ConfigMap、Secret、Ingress、健康检查 |
-| M1-9 | 发布与回滚 | 滚动更新、回滚 |
-| M1-10 | CI/CD | GitHub Actions：lint、测试、构建镜像 |
+| M2-1 | 经过验证的核心使用场景 | 由第二至第五阶段需求观察 + 第六阶段访谈/真实使用证据确定 |
+| M2-2 | 完整的用户操作流程 | 从进入到完成核心目标的端到端流程 |
+| M2-3 | 必要的数据持久化 | 只存 MVP 需要的数据 |
+| M2-4 | 必要的身份认证和权限隔离 | 复用项目一认证模块 |
+| M2-5 | 一项核心 Agent 能力 | 复用 PROJECT_03 的 Runtime 及所需模块（如工具调用或检索） |
+| M2-6 | 最基本的错误处理和日志 | 复用 M1 的日志与错误处理 |
+| M2-7 | 自动化测试 | 含端到端测试 |
+| M2-8 | 可访问的部署版本 | 复用 M1 部署方式 |
+| M2-9 | 真实反馈与使用数据 | 至少 3 名潜在用户访谈或同等真实使用证据；可观测指标 |
+| M2-10 | 至少一次迭代 | 基于反馈/指标 |
 
-### 里程碑 M2（第六阶段，第 146–180 天）：产品设计与独立交付
+**P1（只有在验证需求后才实现）**
 
 | 编号 | 功能 | 说明 |
 |---|---|---|
-| M2-1 | 需求发现与访谈 | 至少 3 名潜在用户访谈或同等真实使用证据 |
-| M2-2 | 需求验证表 | 区分已验证需求与假设；选择高频、明确的问题 |
-| M2-3 | MVP 与产品边界 | 明确做什么、不做什么 |
-| M2-4 | 产品指标 | 可观测、可测量 |
-| M2-5 | 用户流程与前端 | React + TypeScript：登录、对话、流式、任务、知识库 |
-| M2-6 | 架构文档与 ADR | 覆盖所有核心组件与取舍 |
-| M2-7 | 成本评估 | 单次与规模成本模型；预算控制 |
-| M2-8 | 完整功能 | 用户/会话/权限、对话与流式、Runtime/Harness/Tool Registry、Skill/Memory/Checkpoint、RAG、MCP、Trace/Evaluation/成本 |
-| M2-9 | 部署上线 | 部署、反馈收集 |
-| M2-10 | 迭代 | 基于指标与反馈至少一次迭代 |
-| M2-11 | 最终验收与总复盘 | 归档 |
+| M2-P1-1 | 扩展 Agent 能力（RAG、MCP、Memory、Skill、Checkpoint 等） | 仅当 MVP 核心场景需要时集成，按需选择，不要求全部 |
+| M2-P1-2 | 成本模型与预算控制 | 成本评估、按用户/会话限额 |
+| M2-P1-3 | 更多场景或用户角色 | 验证后再决定 |
 
-### 明确不做
+**P2（未来扩展，不纳入本轮验收）**
 
+| 编号 | 功能 | 说明 |
+|---|---|---|
+| M2-P2-1 | Multi-Agent | 仅当第四阶段对照实验证明有收益且真实需求需要时才考虑；本轮不验收 |
+| M2-P2-2 | 多语言界面、分享会话、用量看板、通知等 | 记录为未来方向 |
+| M2-P2-3 | 用户自定义 Skill、更多集成 | 记录为未来方向 |
+
+### 非目标（明确不做）
+
+- 不要求开发一个通用 Agent 平台。
+- 不要求所有 Agent 能力同时投入产品：RAG、MCP、Memory、Skill、Checkpoint、Multi-Agent 等技术不要求全部进入 MVP，只有真实需求需要时才集成。
+- 不要求使用 Multi-Agent。
+- 不要求复杂 Kubernetes 运维、Service Mesh、复杂集群调优。
+- 不为了课程展示堆砌功能；评价依据是问题是否真实、方案是否有效，而不是功能数量。
 - 团队协作、多租户计费、复杂权限模型（除非验证需求明确需要）。
-- Service Mesh、复杂集群调优。
-- 无收益的 Multi-Agent；只有第四阶段对照实验证明有收益时才采用。
 
 ## 四、非功能需求
 
-- 可部署、可重复部署；环境可重复搭建。
-- 关键路径有自动化测试；CI 必须跑测试。
-- Agent 执行可追踪：每步有事件、耗时、Token、成本。
-- 故障可恢复：队列重试、死信可查、Checkpoint 可恢复。
-- 安全：密钥分离、用户数据隔离、Prompt Injection 防护、MCP 工具权限。
-- 成本可控：记录成本，有预算上限。
+- M1：可部署、可重复部署；关键路径有自动化测试；CI 必须跑测试；Agent 执行可追踪（关键事件、耗时、Token、成本）；密钥分离、用户数据隔离。
+- M2：MVP 可端到端使用；核心场景端到端测试；错误处理和日志可见；指标可采集、可展示。
+- 成本：记录成本；是否需要预算控制由需求决定（P1）。
 
 ## 五、系统架构
 
+M1 架构（复用已有模块）：
+
 ```
-┌──────────────────────── 前端 (React + TypeScript) ─────────────────────────┐
-│ 登录/注册 · 会话列表 · 对话与流式输出 · 任务 · 知识库 · Skill · 设置        │
-└───────────────────────────────┬───────────────────────────────────────────┘
-                                │ HTTP / SSE
-┌───────────────────────────────▼───────────────────────────────────────────┐
-│                         NestJS 应用（模块化）                              │
-│  AuthModule · UsersModule · SessionsModule · TasksModule                   │
-│  AssistantModule · AgentModule · KnowledgeModule · McpModule               │
-│  SkillModule · EvaluationModule · ObservabilityModule · QueueModule        │
-│                                                                           │
-│  AgentHarness → AgentRuntime(手写) → ToolRegistry / ContextManager /       │
-│                 Memory / Checkpoint / EventBus / SkillLoader              │
-│  LLMGateway（超时、重试、限流、成本）                                     │
-│  RagRetriever → Embedding + Qdrant                                         │
-│  MCP Client → 外部 MCP Server                                              │
-└───────────────────────────────┬───────────────────────────────────────────┘
-                                │
-       ┌────────────┬───────────┼────────────┬─────────────┐
-       ▼            ▼           ▼            ▼             ▼
- PostgreSQL     Qdrant     MCP Servers   队列/Worker    可观测性(日志/指标/追踪)
+┌──────────────────────────── M1：Agent 服务 ────────────────────────────┐
+│  NestJS 应用                                                            │
+│  AuthModule · SessionsModule · TasksModule · AgentModule               │
+│  ObservabilityModule（日志/基础记录/轨迹）                               │
+│                                                                        │
+│  AgentHarness → AgentRuntime(项目三，手写) → ToolRegistry /            │
+│                 ContextManager(按需) / Memory(按需) / Checkpoint(按需) / │
+│                 EventBus                                                │
+│  LLMGateway（项目二：超时、有限重试、成本）                              │
+│  RagRetriever（项目四，按需） · MCP Client（项目四，按需）               │
+└────────────────────────────────────────────────────────────────────────┘
+                    │
+       ┌────────────┼──────────────┐
+       ▼            ▼              ▼
+  PostgreSQL    Qdrant(按需)   外部 MCP Server(按需)
 ```
 
-模块边界与取舍写入 ADR，例如：
+M2 架构：在 M1 之上只增加 MVP 必需的组件（前端、MVP 核心流程、必要的 Agent 能力）；复用 M1，不重新开发基础设施。
+
+架构取舍写入 ADR，例如：
 
 - ADR：为什么手写 Runtime 而不是直接使用 LangGraph。
 - ADR：为什么采用 / 不采用 Multi-Agent。
-- ADR：为什么选择当前的切片与检索策略。
-- ADR：为什么选择当前的部署方式（Docker + K8s 基础）。
+- ADR：MVP 为什么只集成某几项 Agent 能力、为什么没有引入其他能力。
+- ADR：为什么选择当前的部署方式（Docker，K8s 仅作 P1 基础部署）。
 
 ## 六、数据库设计
 
-在项目一至四的基础上整合，主要包括：
+M1 复用项目一至四已有表：
 
 - `users`、`tasks`（项目一）
 - `llm_call_logs`、`assistant_requests`（项目二）
-- `agent_sessions`、`agent_messages`、`agent_checkpoints`、`agent_memories`、`agent_traces`、`skills`（项目三）
+- `agent_sessions`、`agent_messages`、`agent_checkpoints`、`agent_memories`、`agent_traces`、`skills`、`tool_executions`（项目三）
 - `knowledge_documents`、`knowledge_chunks`、`evaluation_cases`、`evaluation_runs`、`mcp_servers`（项目四）
 
-产品化新增/调整：
+M1 可能新增/调整（按需）：
 
-- `conversations` / `conversation_messages`（如果与会话模型不同，需说明与 `agent_sessions` 的关系）。
-- `user_settings`：预算上限、启用的 MCP Server、启用的 Skill。
-- `product_events`（可选）：记录产品指标相关事件（如会话开始、任务创建、反馈提交）。
-- `feedback`：用户反馈记录（M2 需要）。
+- `llm_call_logs` 增加 `session_id`（关联会话轨迹）；`agent_traces` 增加 `request_id`、`duration_ms`、`cost_usd`（或通过 payload 记录）。
+- `user_settings`（可选）：预算上限、启用的 MCP Server、启用的 Skill。
 
-所有用户数据表带 `user_id` 并建立索引；按用户过滤是默认查询条件。
+M2 可能新增/调整（只保留 MVP 需要的）：
+
+- `product_events`（可选）：记录产品指标相关事件（如核心流程开始/完成、反馈提交）。
+- `feedback`：用户反馈记录。
+- 如有新的核心场景数据表，说明它与已有表的关系。
+
+所有用户数据表带 `user_id` 并建立索引；按用户过滤是默认查询条件。**不要求为 MVP 引入用不到的 Agent 相关表。**
 
 ## 七、API 设计
 
-核心接口（在已有基础上整合）：
+M1 核心接口（复用/整合已有）：
 
 | 模块 | 接口示例 |
 |---|---|
 | 认证 | POST /auth/register、POST /auth/login、GET /auth/me |
-| 会话 | POST /agent/sessions、GET /agent/sessions、POST /agent/sessions/:id/run（SSE）、POST /agent/sessions/:id/cancel、POST /agent/sessions/:id/resume |
+| 会话 | POST /agent/sessions、GET /agent/sessions、POST /agent/sessions/:id/run、POST /agent/sessions/:id/cancel、POST /agent/sessions/:id/resume |
 | 轨迹 | GET /agent/sessions/:id/trace |
 | 任务 | 沿用项目一 |
-| 知识库 | POST /knowledge/documents、GET /knowledge/documents、DELETE /knowledge/documents/:id |
-| MCP | GET /mcp/servers、POST /mcp/servers、PATCH /mcp/servers/:id |
-| Skill | GET /agent/skills、PATCH /agent/skills/:id |
-| 评估 | POST /evaluation/retrieval、POST /evaluation/agent、GET /evaluation/runs |
+| 知识库（按需） | POST /knowledge/documents、GET /knowledge/documents、DELETE /knowledge/documents/:id |
+| MCP（按需） | GET /mcp/servers、POST /mcp/servers |
+| 评估（按需） | POST /evaluation/retrieval、POST /evaluation/agent、GET /evaluation/runs |
 | 成本 | GET /usage/costs |
-| 反馈 | POST /feedback（M2） |
 
-SSE 事件：`status`、`delta`、`tool_call`、`tool_result`、`context_trimmed`、`error`、`done`。
+M2 接口：只保留 MVP 核心场景需要的接口，其余标为 P1/P2，不纳入本轮验收。
+
+SSE 事件（如 MVP 需要流式输出）：`status`、`delta`、`tool_call`、`tool_result`、`context_trimmed`、`error`、`done`。
 
 ## 八、关键技术难点
 
-### 1. 生产化整合
+### 1. M1 生产化整合
 
-- 把项目二、三、四的模块整合进一个服务，模块边界清晰。
+- 把项目二、三、四的必要模块整合进一个服务，模块边界清晰。
 - 统一错误格式、统一日志与追踪。
 - 幂等：创建会话、执行任务、工具副作用。
-- 队列：长耗时任务（文档索引、评估运行）走队列。
+- 队列：只有长耗时任务（如文档索引、评估运行）确实需要时采用。
 
-### 2. 可观测性
+### 2. M1 可观测性
 
-- 一次对话 = 一条 Trace：包含模型调用、工具调用、检索、裁剪、状态变化、耗时、Token、成本。
-- Metrics：请求量、错误率、P95 延迟、Token 用量、成本、Agent 成功率。
-- 告警思路：错误率阈值、成本阈值。
+- 一次对话 = 一条 Trace：包含模型调用、工具调用（如有）、检索（如有）、状态变化、耗时、Token、成本。
+- 基础：错误率、延迟、轨迹记录；Metrics/Tracing 为 P1。
+- 告警思路：错误率阈值、成本阈值（说明即可）。
 
-### 3. 部署与回滚
+### 3. M1 部署与回滚
 
-- 多服务依赖：应用、PostgreSQL、Qdrant。
+- 多服务依赖：应用、PostgreSQL，按需加 Qdrant。
 - 健康检查与启动顺序。
-- Kubernetes 基础清单；滚动更新与回滚。
-- 密钥通过 Secret / 环境变量。
+- 至少一次完整部署；更新与回滚。
+- Kubernetes 基础清单（P1）；密钥通过 Secret / 环境变量。
 
-### 4. 需求验证与产品指标
+### 4. M2 需求验证与产品方向
 
-- 区分已验证需求与假设；每个功能可追溯到需求验证表。
-- 指标示例：周活跃用户数、会话完成率、任务创建数、知识库使用率、平均每次会话成本、用户反馈评分。
-- 必须真实采集并展示。
+- 以 [REQUIREMENTS_LOG.md](../REQUIREMENTS_LOG.md) 为起点，区分已验证需求与假设；每个功能可追溯到需求验证表。
+- 允许调整或放弃原方向；调整时记录理由。
+- 指标示例：核心流程完成率、周活跃用户数、平均每次会话成本、用户反馈评分。
+- 必须真实采集并展示，而不是示例数字。
 
-### 5. 成本评估
+### 5. M2 MVP 范围控制
+
+- 只保留一个经过验证的核心使用场景。
+- 按 P0 / P1 / P2 划分；开发只做 P0。
+- 复用 M1 与项目一至四模块；不重新开发基础设施。
+- 只集成 MVP 需要的 Agent 能力；RAG、MCP、Memory、Skill、Checkpoint、Multi-Agent 不是必选项。
+
+### 6. M2 成本评估（P1）
 
 - 按模型价格与平均 Token 计算单次会话成本。
-- 规模估算：日活 × 会话数 × 单次成本。
-- 预算：按用户/按会话上限；超限提醒或拒绝。
+- 规模估算：用户数 × 会话数 × 单次成本。
+- 预算：按用户/按会话上限；是否实现由需求决定。
 
 ## 九、开发任务拆分
 
 ### 里程碑 M1（P5-U1 至 P5-U11）
 
-| 任务 | 对应单元 | 内容 | 交付物 |
-|---|---|---|---|
-| T1 | P5-U1 | 测试分层补齐 | 测试套件 |
-| T2 | P5-U2 | 结构化日志 | 日志实现 |
-| T3 | P5-U3 | Metrics / Tracing / Agent 轨迹 | 可观测性模块 |
-| T4 | P5-U4 | 幂等、重试、超时、限流、熔断 | 可靠性模块 |
-| T5 | P5-U5 | 队列与故障恢复 | 队列 |
-| T6 | P5-U6 | Docker 与 compose | Dockerfile + compose |
-| T7 | P5-U7 | 配置与密钥规范 | 配置文档 |
-| T8 | P5-U8 | K8s 基础清单 | 清单 |
-| T9 | P5-U9 | 更新与回滚 | 发布流程 |
-| T10 | P5-U10 | GitHub Actions CI/CD | 流水线 |
-| T11 | P5-U11 | M1 整合与验收 | M1 验收记录 |
+| 任务 | 对应单元 | 层级 | 内容 | 交付物 |
+|---|---|---|---|---|
+| T1 | P5-U1 | P0 | 单元与集成测试补齐 | 测试套件 |
+| T2 | P5-U2 | P0 | 结构化日志 | 日志实现 |
+| T3 | P5-U3 | P0 / P1 | 基础错误率、延迟、执行轨迹；Metrics/Tracing（P1） | 可观测性基础 |
+| T4 | P5-U4 | P0 / P1 | 超时、有限重试、幂等；限流/熔断（P1） | 可靠性模块 |
+| T5 | P5-U5 | P1 | 队列与故障恢复（有实际需求才实现） | 队列或适用性说明 |
+| T6 | P5-U6 | P0 | Docker 与 Compose | Dockerfile + compose |
+| T7 | P5-U7 | P0 | 配置与密钥规范 | 配置文档 |
+| T8 | P5-U8 | P1 | K8s 基础清单与部署 | 清单 |
+| T9 | P5-U9 | P0 / P1 | 至少一次完整部署与回滚；K8s 滚动更新回滚（P1） | 发布流程 |
+| T10 | P5-U10 | P0 | GitHub Actions 基础 CI/CD | 流水线 |
+| T11 | P5-U11 | P0 | M1 整合与验收 | M1 验收记录 |
 
 ### 里程碑 M2（P6-U1 至 P6-U10）
 
-| 任务 | 对应单元 | 内容 | 交付物 |
-|---|---|---|---|
-| T12 | P6-U1 | 候选问题清单 | 问题清单 |
-| T13 | P6-U2 | 至少 3 名潜在用户访谈或同等真实使用证据 | 访谈记录 |
-| T14 | P6-U3 | 需求验证表 | 验证表 |
-| T15 | P6-U4 | MVP 与产品边界、指标 | MVP 文档 |
-| T16 | P6-U5 | 用户流程与前端原型 | 原型 |
-| T17 | P6-U6 | 架构文档与 ADR | 文档 |
-| T18 | P6-U7 | 成本模型 | 成本模型 |
-| T19 | P6-U8 | 完整功能开发 | 可部署产品 |
-| T20 | P6-U9 | 部署上线与反馈 | 上线记录 + 反馈 |
-| T21 | P6-U10 | 迭代、最终验收、总复盘 | 最终验收 |
+| 任务 | 对应单元 | 层级 | 内容 | 交付物 |
+|---|---|---|---|---|
+| T12 | P6-U1 | P0 | 整理 REQUIREMENTS_LOG，形成候选问题清单 | 问题清单 |
+| T13 | P6-U2 | P0 | 至少 3 名潜在用户访谈或同等真实使用证据 | 访谈记录 |
+| T14 | P6-U3 | P0 | 需求验证表；写明方向是否调整 | 验证表 |
+| T15 | P6-U4 | P0 | MVP 与产品边界、功能分级（P0/P1/P2）、指标 | MVP 文档 |
+| T16 | P6-U5 | P0 | 用户流程与前端原型（只做核心流程） | 原型 |
+| T17 | P6-U6 | P0 | 架构文档与 ADR（复用哪些模块、为什么没引入其他能力） | 文档 |
+| T18 | P6-U7 | P1 | 成本模型 | 成本模型 |
+| T19 | P6-U8 | P0 | MVP 开发（只做 P0 功能，复用 M1 与已有模块） | 可部署 MVP |
+| T20 | P6-U9 | P0 | 部署上线与真实反馈、使用数据 | 上线记录 + 反馈 |
+| T21 | P6-U10 | P0 | 迭代、最终验收、总复盘 | 最终验收 |
 
 ## 十、测试要求
 
-- 单元：业务规则、工具权限、预算、上下文裁剪。
-- 集成：认证、会话、对话、工具创建任务、知识库检索、MCP 调用。
-- E2E（按需 Playwright）：登录 → 对话 → 流式输出 → 任务/知识库结果。
-- 可靠性：幂等、重试、超时、限流、熔断、队列重试/死信。
-- 安全：用户隔离、Prompt Injection、MCP 工具权限。
-- 可观测性：轨迹包含每一步。
+M1：
+- 单元：业务规则、工具权限、预算、错误处理。
+- 集成：认证、会话、对话、复用工具（如创建任务）、按需的检索/MCP 调用。
+- 可靠性：超时、有限重试、幂等。
+- 安全：用户隔离。
+- 可观测性：执行轨迹包含关键事件。
 - CI 必须运行测试。
+
+M2：
+- 只围绕 MVP 核心场景：核心流程的单元测试与端到端测试。
+- 必要的边界与错误场景。
+- 有真实使用数据与反馈证据。
 
 ## 十一、验收标准
 
 ### M1（第五阶段）
 
-1. 测试分层完整；CI 通过 lint、测试、构建。
+**P0（必须通过）**
+1. 单元与集成测试可运行且通过；CI 通过 lint、测试、构建。
 2. 结构化日志含请求 ID、用户 ID、事件类型，不含密钥。
-3. Metrics 与 Tracing 可采集；Agent 轨迹含耗时、Token、成本。
-4. 幂等、重试、超时、限流、基础熔断有实现和测试。
-5. 队列可重试、失败进死信可查。
-6. Docker 镜像与 compose 可用；K8s 基础部署成功；滚动更新与回滚可用。
-7. 密钥来自环境变量或 Secret。
-8. 阶段验收记录完成。
+3. 基础错误率、延迟、Agent 执行轨迹记录可用，关键事件已记录。
+4. 超时、有限重试、幂等有实现和测试。
+5. Docker 镜像与 Compose 可用。
+6. 密钥来自环境变量或 Secret。
+7. 至少一次完整部署成功、可访问；更新与回滚演示完成。
+8. GitHub Actions 基础流水线运行通过。
+9. 阶段验收记录完成。
+
+**P1（Demo 与说明）**
+10. Metrics / Tracing 有有限 Demo 并说明用途。
+11. 限流、基础熔断有 Demo 或说明不采用的理由。
+12. 队列与故障恢复：有需求时实现并可查；无需求时写出适用条件。
+13. Kubernetes 基础部署成功并可回滚。
 
 ### M2（第六阶段，最终验收）
 
+**P0（必须通过）**
 1. 至少 3 名潜在用户访谈记录或同等真实使用证据。
-2. 需求验证表区分已验证需求与假设；所选问题高频、明确。
-3. MVP 范围、产品边界、可观测指标明确。
-4. 前端可用：登录、会话、对话与流式输出、任务、知识库。
-5. 后端功能完整：Runtime、Harness、Tool Registry、Skill、Memory、Checkpoint、RAG、MCP、Trace、Evaluation、成本。
-6. 架构文档与 ADR 完整。
-7. 成本模型有估算；运行时有成本记录与预算。
-8. 产品可部署、可使用；关键路径有测试。
-9. 有真实用户反馈与至少一次基于反馈/指标的迭代记录。
-10. 最终验收记录与总复盘归档。
+2. 需求验证表区分已验证需求与假设；所选问题高频、明确；调整或放弃原方向有书面理由。
+3. MVP 范围、产品边界、功能分级（P0/P1/P2）、可观测指标明确。
+4. MVP 只实现一个经定义的核心场景的 P0 功能；前端（React + TypeScript）核心流程可用。
+5. 使用端到端可用：用户能完成核心目标。
+6. 必要的数据持久化、身份认证与权限隔离到位。
+7. 至少一项核心 Agent 能力已集成（复用已有模块）。
+8. 有最基本的错误处理和日志。
+9. 核心路径有自动化测试（含端到端）。
+10. 可访问的部署版本。
+11. 有真实用户反馈与使用数据，指标被真实采集并展示。
+12. 有至少一次基于反馈/指标的迭代记录。
+13. 架构文档与 ADR 完整，写明复用了哪些模块、为什么没有引入其他能力。
+14. 最终验收记录与总复盘归档。
+
+**P1（可选）**
+15. 成本模型有估算；如实现预算，有成本记录。
+
+**P2（不验收）**
+16. 未来扩展（更多 Agent 能力、更多场景、Multi-Agent 等）只做记录，不纳入本轮验收。
 
 ## 十二、可选扩展
 
@@ -248,5 +314,6 @@ SSE 事件：`status`、`delta`、`tool_call`、`tool_result`、`context_trimmed
 - 用户自定义 Skill 上传。
 - 简单用量看板。
 - 邮件/消息通知。
+- 更多 Agent 能力（RAG、MCP、Memory、Skill、Checkpoint 中 MVP 未引入的部分）。
 
-> 可选扩展只在核心验收通过后做。
+> 可选扩展只在核心验收通过后做，且不挤占后续阶段时间。
